@@ -1,0 +1,45 @@
+--- a/src/sf_tracker/src/costmap.cpp
++++ b/src/sf_tracker/src/costmap.cpp
+@@ -126,9 +126,12 @@
+                     map.at<uchar>(y, x) = 0xFF;
+ 
+         /* Build ESDF */
++        const ros::WallTime t0 = ros::WallTime::now();
+         cv::distanceTransform(
+             0xFF - map, sdf, cv::DIST_L2, cv::DIST_MASK_PRECISE
+         );
++        ROS_INFO("[timing] esdf %.3f",
++                 (ros::WallTime::now() - t0).toSec() * 1e3);
+ 
+         /* Update map */
+         for(int y = 0; y < map.rows; y++)
+--- a/src/sf_tracker/src/planner.cpp
++++ b/src/sf_tracker/src/planner.cpp
+@@ -418,17 +418,26 @@
+             }
+ 
+             /* Trajectory planning */
++            const ros::WallTime t0 = ros::WallTime::now();
++            const std::vector<cv::Point> reference =
++                planner1.search(map, start, end);
++            const ros::WallTime t1 = ros::WallTime::now();
+             std::vector<cv::Point2d> bspline2 = planner1.plan(
+-                map, planner1.search(map, start, end),
++                map, reference,
+                 vel.x, vel.y, acc.x, acc.y
+             );
+             std::vector<cv::Point2d> trajectory = bspline::trajectory(bspline2);
+ 
+             /* Orientation planning */
++            const ros::WallTime t2 = ros::WallTime::now();
+             std::vector<double> bspline1 = planner2.plan(
+                 trajectory, t, vel.z, acc.z
+             );
+             std::vector<double> angles = bspline::trajectory(bspline1);
++            const ros::WallTime t3 = ros::WallTime::now();
++            ROS_INFO("[timing] search %.3f trajectory %.3f orientation %.3f",
++                     (t1 - t0).toSec() * 1e3, (t2 - t1).toSec() * 1e3,
++                     (t3 - t2).toSec() * 1e3);
+ 
+             /* Publish trajectory */
+             path.poses.clear();
