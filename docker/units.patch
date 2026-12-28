@@ -1,0 +1,34 @@
+Suggested changes in src/sf_tracker/include/sf_tracker/trajectory.hpp, used only with FIXED=2 (not in the default demo):
+5. start of the B-spline: the points are in cells, the measured velocity and acceleration in m/s and m/s^2
+6. plans of 6 or fewer control points (path shorter than 0.75 m) returned before the conversion from cells to metres
+
+--- a/src/sf_tracker/include/sf_tracker/trajectory.hpp
++++ b/src/sf_tracker/include/sf_tracker/trajectory.hpp
+@@ -47,7 +47,8 @@
+     {
+         if(pi.empty()) return std::vector<cv::Point2d>();
+         std::vector<cv::Point2d> trajectory = bspline(
+-            sample(pi), vel_x, vel_y, acc_x, acc_y
++            sample(pi), vel_x / scale, vel_y / scale,
++            acc_x / scale, acc_y / scale
+         );
+         return optimize(trajectory), trajectory; 
+     }
+@@ -56,7 +57,6 @@
+     {
+         /* Get the number of points */
+         const int N = points.size();
+-        if(N <= 6) return;
+ 
+         /* Initilize for optimization */
+         const int X = 0, Y = 1;
+@@ -69,7 +69,8 @@
+ 
+         /* Optimize */
+         double cost;
+-        lbfgs::lbfgs_optimize(var, cost, f, nullptr, nullptr, this, params);
++        if(N > 6)
++            lbfgs::lbfgs_optimize(var, cost, f, nullptr, nullptr, this, params);
+ 
+         /* Update points */
+         for(int i = 0; i < N; i++)

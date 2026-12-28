@@ -1,0 +1,38 @@
+Suggested changes in src/sf_tracker/src/planner.cpp, used only with FIXED=1 or 2 (not in the default demo):
+1. safety term: the ESDF differences are per cell, the variables are in metres: the gradient lacks 1 / scale (x 100)
+2. visibility term: the gradient lacks the 1 / 6 of the B-spline position
+3. visibility term: control points i-1, i, i+1 give trajectory point i-1; a[i] reads one element past the end
+4. acceleration estimate: division by zero when two /cmd_vel messages arrive at the same (simulated) time
+
+--- a/src/sf_tracker/src/planner.cpp
++++ b/src/sf_tracker/src/planner.cpp
+@@ -127,7 +127,7 @@
+             if((cost = p->safe - sqr) > 0)
+             {
+                 j += p->lambda_d * cost;
+-                g = 0.5 * p->lambda_d / sqr;
++                g = 0.5 * p->lambda_d / sqr / p->scale;
+                 grad[i][X] += g * (
+                     + v * esdf.at<float>(y2, x1) + v_ * esdf.at<float>(y1, x1) 
+                     - v * esdf.at<float>(y2, x2) - v_ * esdf.at<float>(y1, x2)
+@@ -229,9 +229,9 @@
+         /* Visibility Cost */
+         for(int i = 2; i < N - 1; i++)
+         {
+-            cost = p->a[i] - (xi[i - 1] + 4 * xi[i] + xi[i + 1]) / 6;
++            cost = p->a[i - 1] - (xi[i - 1] + 4 * xi[i] + xi[i + 1]) / 6;
+             j += p->mu_v * (1 - std::cos(cost));
+-            g = -p->mu_v * std::sin(cost);
++            g = -p->mu_v * std::sin(cost) / 6;
+             gradient(i) += 4 * g;
+             gradient(i - 1) += g;
+             gradient(i + 1) += g;
+@@ -360,7 +360,7 @@
+         "/cmd_vel", 1, [&vel, &acc, &time]
+         (geometry_msgs::Twist::ConstPtr cmd_vel)
+         {
+-            if(zero(time))
++            if(zero(time) || ros::Time::now().toSec() <= time)
+             {
+                 time = TIME();
+                 vel.x = cmd_vel->linear.x;

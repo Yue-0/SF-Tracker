@@ -1,0 +1,7 @@
+<launch>
+    <!-- src/simulator/launch/tracking.launch without RViz and without the target node (run_demo.py starts it) -->
+    <arg name="lambda_safety" default="1e2" />
+    <include file="$(find simulator)/launch/sim.launch" />
+    <include file="$(find sf_tracker)/launch/planning.launch" />
+    <param name="/planner/lambda_safety" value="$(arg lambda_safety)" type="double" />
+</launch>
